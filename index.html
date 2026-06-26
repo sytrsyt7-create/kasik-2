@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
+    <title>Казино · Лудомания</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a1a0a;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+        .main-container {
+            max-width: 950px;
+            width: 100%;
+            background: radial-gradient(circle at 30% 20%, #1e3a1e, #0d1f0d);
+            border-radius: 35px;
+            padding: 15px;
+            border: 3px solid #b8942e;
+            box-shadow: 0 25px 50px black;
+            position: relative;
+        }
+        /* Блокировка */
+        .block-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85); border-radius: 35px;
+            display: none; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 100; color: #e74c3c; font-weight: bold;
+            text-align: center; padding: 20px;
+        }
+        .block-overlay.active { display: flex; }
+        .block-timer { font-size: 3rem; color: #ffd966; margin: 15px 0; }
+        .survival-bar {
+            display: flex; gap: 12px; justify-content: center;
+            align-items: center; flex-wrap: wrap;
+            background: #1a0f05; border-radius: 20px;
+            padding: 10px 15px; margin-bottom: 12px;
+            border: 2px solid #b8942e;
+        }
+        .stat-item {
+            display: flex; align-items: center; gap: 5px;
+            color: #f0d68a; font-weight: bold; font-size: 0.85rem;
+        }
+        .stat-bar {
+            width: 90px; height: 14px; background: #333;
+            border-radius: 10px; overflow: hidden; border: 1px solid #8b7355;
+        }
+        .stat-fill {
+            height: 100%; border-radius: 10px; transition: width 0.5s;
+        }
+        .hunger-fill { background: #e67e22; }
+        .thirst-fill { background: #3498db; }
+        .addiction-fill { background: #e74c3c; }
+        .money-display {
+            color: #ffd966; font-weight: bold; font-size: 1.1rem;
+            margin-left: 8px;
+        }
+        .tabs {
+            display: flex; gap: 5px; margin-bottom: 15px;
+            justify-content: center; flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 14px; border-radius: 25px; font-weight: bold;
+            font-size: 0.85rem; cursor: pointer; background: #2d1f0e;
+            color: #d4af37; border: 2px solid #b8942e; letter-spacing: 1px;
+            transition: 0.2s; text-transform: uppercase;
+        }
+        .tab-btn.active {
+            background: #d4af37; color: #0a1a0a; border-color: #f1c40f;
+            box-shadow: 0 0 15px gold;
+        }
+        .game-panel { display: none; }
+        .game-panel.active { display: block; }
+        .info-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #1a0f05; border-radius: 20px; padding: 8px 18px;
+            margin-bottom: 12px; color: #f0d68a; font-weight: bold;
+            flex-wrap: wrap; gap: 8px; border: 1px solid #b8942e;
+        }
+        .btn {
+            padding: 10px 20px; border-radius: 25px; font-weight: bold;
+            font-size: 1rem; cursor: pointer; border: none;
+            background: #d4af37; color: #1a1a1a;
+            box-shadow: 0 4px 0 #7a5d1e, 0 5px 10px black;
+            transition: 0.08s; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #7a5d1e; }
+        .btn:disabled { opacity: 0.4; pointer-events: none; transform: translateY(2px); }
+        .btn-small { padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; }
+        .message { text-align: center; font-weight: bold; color: #ffd966; min-height: 24px; margin: 6px 0; }
+
+        .card {
+            width: 48px; height: 70px; border-radius: 8px;
+            display: inline-flex; flex-direction: column; align-items: center;
+            justify-content: center; font-weight: bold; font-size: 1.2rem;
+            transition: 0.15s; border: 2px solid #333;
+            background: #fafafa; color: #111; box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+            user-select: none; margin: 2px;
+        }
+        .card.red { color: #c0392b; }
+        .card.back {
+            background: linear-gradient(135deg, #1e3a5f, #0d1b2a);
+            background-image: repeating-linear-gradient(45deg, #2a4a2a 0px, #2a4a2a 3px, #1a3a1a 3px, #1a3a1a 6px);
+            color: transparent; cursor: default; border: 2px solid #b8942e;
+        }
+        .card.selected { transform: translateY(-14px); border-color: #ffd700; box-shadow: 0 8px 20px gold; }
+        .card.disabled { opacity: 0.4; pointer-events: none; }
+        .cards-row { display: flex; gap: 4px; flex-wrap: wrap; min-height: 65px; align-items: center; padding: 5px; }
+        .table-zone {
+            background: #1a3a1a; border-radius: 20px; min-height: 80px;
+            padding: 10px; margin: 8px 0; border: 2px dashed #c9a03a;
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+        }
+        .bot-section { background: rgba(0,0,0,0.4); border-radius: 20px; padding: 6px; margin: 5px 0; border: 1px solid #5a4a2e; }
+
+        .wheel-wrap { display: flex; justify-content: center; margin: 10px 0; }
+        .wheel {
+            width: 160px; height: 160px; border-radius: 50%;
+            background: conic-gradient(#c0392b 0deg 180deg, #1a1a1a 180deg 360deg);
+            border: 6px solid gold; box-shadow: 0 0 30px black;
+            transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.3, 1);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.2rem; font-weight: bold; color: white;
+            text-shadow: 0 0 10px black;
+        }
+        .bet-row { display: flex; gap: 12px; justify-content: center; margin: 12px 0; }
+        .bet-btn {
+            width: 80px; height: 80px; border-radius: 50%; font-weight: bold;
+            font-size: 1.1rem; cursor: pointer; border: 3px solid gold;
+            color: white; text-shadow: 0 2px 4px black;
+            box-shadow: 0 6px 0 #333; transition: 0.1s;
+        }
+        .bet-red { background: radial-gradient(circle at 35% 35%, #e74c3c, #8b0000); }
+        .bet-black { background: radial-gradient(circle at 35% 35%, #444, #000); }
+        .bet-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #333; }
+
+        .track {
+            background: #2d1f0e; border-radius: 20px; padding: 12px;
+            border: 2px solid #8b7355; position: relative; margin: 10px 0;
+            overflow: hidden;
+        }
+        .lane {
+            height: 40px; background: #3a5a3a; margin: 5px 0; border-radius: 8px;
+            position: relative; display: flex; align-items: center;
+            border: 1px solid #6b8e6b;
+        }
+        .horse {
+            position: absolute; left: 5px; font-size: 1.8rem;
+            transition: left 0.3s linear; z-index: 5;
+            filter: drop-shadow(2px 2px 3px black);
+        }
+        .lane-label {
+            position: absolute; left: 50%; font-weight: bold;
+            color: white; text-shadow: 0 0 5px black; z-index: 2;
+            pointer-events: none; opacity: 0.7; font-size: 0.8rem;
+        }
+        .finish-line {
+            position: absolute; right: 15px; top: 0; bottom: 0;
+            width: 3px; background: repeating-linear-gradient(0deg, white 0px, white 6px, black 6px, black 12px);
+            z-index: 10;
+        }
+        .horse-select { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+        .horse-option {
+            padding: 10px; border-radius: 12px; cursor: pointer;
+            border: 3px solid transparent; background: #2d1f0e;
+            font-weight: bold; color: #f0d68a; text-align: center;
+            transition: 0.2s; min-width: 60px; font-size: 0.9rem;
+        }
+        .horse-option.selected-horse { border-color: #f1c40f; background: #4a3520; }
+
+        .poker-table {
+            background: #1a3a1a; border-radius: 20px; padding: 12px;
+            border: 3px solid #8b7355; margin: 8px 0;
+        }
+        .community-cards { display: flex; gap: 6px; justify-content: center; margin: 8px 0; }
+        .action-buttons { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+
+        .shop-item {
+            background: #2d1f0e; border-radius: 15px; padding: 12px;
+            margin: 8px 0; display: flex; justify-content: space-between;
+            align-items: center; border: 1px solid #b8942e;
+        }
+        .stake-info {
+            text-align: center; color: #ffd966; font-weight: bold;
+            margin: 8px 0; font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+<div class="main-container" id="mainContainer">
+    <!-- Блокировка -->
+    <div class="block-overlay" id="blockOverlay">
+        <div>🚫 ЛУДОМАНИЯ 100%</div>
+        <div style="font-size:1.2rem;color:#f0d68a;">Вы заблокированы!</div>
+        <div class="block-timer" id="blockTimer">30</div>
+        <div style="color:#aaa;">Ждите восстановления...</div>
+    </div>
+
+    <div class="survival-bar">
+        <div class="stat-item">🍗 <span>Голод</span>
+            <div class="stat-bar"><div class="stat-fill hunger-fill" id="hungerFill" style="width:100%"></div></div>
+            <span id="hungerText">100</span>
+        </div>
+        <div class="stat-item">💧 <span>Жажда</span>
+            <div class="stat-bar"><div class="stat-fill thirst-fill" id="thirstFill" style="width:100%"></div></div>
+            <span id="thirstText">100</span>
+        </div>
+        <div class="stat-item">🎰 <span>Лудомания</span>
+            <div class="stat-bar"><div class="stat-fill addiction-fill" id="addictionFill" style="width:0%"></div></div>
+            <span id="addictionText">0</span>
+        </div>
+        <span class="money-display">💰 <span id="globalMoney">1000</span></span>
+    </div>
+
+    <div class="tabs" id="tabsContainer">
+        <button class="tab-btn active" data-game="roulette">🎡 Рулетка</button>
+        <button class="tab-btn" data-game="durak">🃏 Дурак</button>
+        <button class="tab-btn" data-game="horses">🐴 Скачки</button>
+        <button class="tab-btn" data-game="poker">♠️ Покер</button>
+        <button class="tab-btn" data-game="shop">🛒 Магазин</button>
+    </div>
+
+    <!-- Рулетка -->
+    <div id="panelRoulette" class="game-panel active">
+        <div class="message" id="roulMessage">Выберите красное или чёрное</div>
+        <div class="wheel-wrap"><div class="wheel" id="wheelDisplay">?</div></div>
+        <div class="bet-row">
+            <button class="bet-btn bet-red" id="btnRed">🔴</button>
+            <button class="bet-btn bet-black" id="btnBlack">⚫</button>
+        </div>
+        <p style="text-align:center;color:#d4af37;">Ставка: 100 | Зеро забирает</p>
+    </div>
+
+    <!-- Дурак -->
+    <div id="panelDurak" class="game-panel">
+        <div class="info-bar">
+            <span>🎴 Колода: <span id="deckCount">24</span></span>
+            <span style="background:#c9a03a;color:#000;padding:4px 14px;border-radius:15px;">Козырь: <span id="trumpSuit">♠</span></span>
+        </div>
+        <div class="stake-info">💵 Ставка: 100 | Победитель забирает 200</div>
+        <div class="bot-section"><strong style="color:#d4af37;">🤖 Бот 1 <span id="bot1Count"></span></strong><div class="cards-row" id="bot1Cards"></div></div>
+        <div class="bot-section"><strong style="color:#d4af37;">🤖 Бот 2 <span id="bot2Count"></span></strong><div class="cards-row" id="bot2Cards"></div></div>
+        <div class="table-zone" id="tableArea"><span style="color:#aaa;">Стол пуст</span></div>
+        <div class="bot-section" style="border-color:#f1c40f;"><strong style="color:#ffd966;">😎 Вы <span id="playerCount"></span></strong><div class="cards-row" id="playerCards"></div></div>
+        <div class="message" id="durakMessage">Ваш ход</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+            <button class="btn btn-small" id="btnConfirm">✅ Ход</button>
+            <button class="btn btn-small" id="btnTake">🃏 Забрать</button>
+            <button class="btn btn-small" id="btnPass">🔄 Бито</button>
+            <button class="btn btn-small" id="btnNewDurak">🆕 Новая (100💰)</button>
+        </div>
+    </div>
+
+    <!-- Скачки -->
+    <div id="panelHorses" class="game-panel">
+        <div class="message" id="horseMessage">Выберите лошадь и сделайте ставку</div>
+        <div class="horse-select" id="horseSelect">
+            <div class="horse-option" data-horse="0">🐎<br>Буран</div>
+            <div class="horse-option" data-horse="1">🐎<br>Молния</div>
+            <div class="horse-option" data-horse="2">🐎<br>Вихрь</div>
+            <div class="horse-option" data-horse="3">🐎<br>Гром</div>
+        </div>
+        <div class="track" id="trackContainer"><div class="finish-line"></div></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:10px;">
+            <button class="btn btn-small" id="btnStartRace">🏁 СТАРТ (100)</button>
+        </div>
+    </div>
+
+    <!-- Покер -->
+    <div id="panelPoker" class="game-panel">
+        <div class="info-bar"><span>🏦 Банк: <span id="potDisplay">0</span></span></div>
+        <div class="poker-table">
+            <div class="message" id="pokerMessage">Новая раздача</div>
+            <div style="display:flex;justify-content:space-around;margin:6px 0;font-size:0.9rem;">
+                <div><strong>🤖 Бот 1</strong><br><span id="bot1Bet">0</span></div>
+                <div><strong>🤖 Бот 2</strong><br><span id="bot2Bet">0</span></div>
+                <div><strong>😎 Вы</strong><br><span id="playerBet">0</span></div>
+            </div>
+            <div class="community-cards" id="communityCards"></div>
+            <div class="bot-section"><strong>🤖 Бот 1</strong><div class="cards-row" id="bot1PokerCards"></div></div>
+            <div class="bot-section"><strong>🤖 Бот 2</strong><div class="cards-row" id="bot2PokerCards"></div></div>
+            <div class="bot-section" style="border-color:#f1c40f;"><strong>😎 Вы</strong><div class="cards-row" id="playerPokerCards"></div></div>
+        </div>
+        <div class="action-buttons">
+            <button class="btn btn-small" id="btnFold">❌ Фолд</button>
+            <button class="btn btn-small" id="btnCall">✅ Колл (50)</button>
+            <button class="btn btn-small" id="btnRaise">⬆️ Рейз (100)</button>
+            <button class="btn btn-small" id="btnNewPoker">🆕 Новая (50)</button>
+        </div>
+    </div>
+
+    <!-- Магазин -->
+    <div id="panelShop" class="game-panel">
+        <h3 style="color:#ffd966;text-align:center;">🛒 Магазин</h3>
+        <div class="shop-item"><span>🍞 Хлеб (+30 голода)</span><button class="btn btn-small" id="buyBread">50💰</button></div>
+        <div class="shop-item"><span>🥩 Мясо (+60 голода)</span><button class="btn btn-small" id="buyMeat">100💰</button></div>
+        <div class="shop-item"><span>💧 Вода (+40 жажды)</span><button class="btn btn-small" id="buyWater">30💰</button></div>
+        <div class="shop-item"><span>🧃 Сок (+70 жажды)</span><button class="btn btn-small" id="buyJuice">80💰</button></div>
+        <div class="shop-item"><span>🧘‍♂️ Реабилитация (-50 лудомании)</span><button class="btn btn-small" id="buyRehab">200💰</button></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // ===== ГЛОБАЛЬНЫЕ РЕСУРСЫ =====
+    let money = 1000, hunger = 100, thirst = 100, addiction = 0;
+    let isBlocked = false, blockTimer = 30, blockInterval = null;
+    let lastPlayTime = Date.now(), idleRecoveryInterval = null;
+
+    const globalMoneySpan = document.getElementById('globalMoney');
+    const hungerFill = document.getElementById('hungerFill'), thirstFill = document.getElementById('thirstFill'), addictionFill = document.getElementById('addictionFill');
+    const hungerText = document.getElementById('hungerText'), thirstText = document.getElementById('thirstText'), addictionText = document.getElementById('addictionText');
+    const blockOverlay = document.getElementById('blockOverlay'), blockTimerSpan = document.getElementById('blockTimer');
+
+    function updateSurvivalUI() {
+        globalMoneySpan.textContent = money;
+        hungerFill.style.width = hunger + '%'; thirstFill.style.width = thirst + '%'; addictionFill.style.width = addiction + '%';
+        hungerText.textContent = Math.round(hunger); thirstText.textContent = Math.round(thirst); addictionText.textContent = Math.round(addiction);
+    }
+
+    function modifyMoney(amount) { money = Math.max(0, money + amount); updateSurvivalUI(); }
+    function modifyHunger(amount) { hunger = Math.max(0, Math.min(100, hunger + amount)); updateSurvivalUI(); }
+    function modifyThirst(amount) { thirst = Math.max(0, Math.min(100, thirst + amount)); updateSurvivalUI(); }
+
+    function modifyAddiction(amount) {
+        if (isBlocked && amount > 0) return;
+        addiction = Math.max(0, Math.min(100, addiction + amount));
+        updateSurvivalUI();
+        if (addiction >= 100 && !isBlocked) {
+            startBlock();
+        }
+    }
+
+    // Запись времени последней игры
+    function recordPlay() {
+        lastPlayTime = Date.now();
+    }
+
+    // Блокировка при 100% лудомании
+    function startBlock() {
+        isBlocked = true;
+        blockTimer = 30;
+        blockOverlay.classList.add('active');
+        blockTimerSpan.textContent = blockTimer;
+        disableAllGames();
+        if (blockInterval) clearInterval(blockInterval);
+        blockInterval = setInterval(() => {
+            blockTimer--;
+            blockTimerSpan.textContent = blockTimer;
+            if (blockTimer <= 0) {
+                clearInterval(blockInterval);
+                blockInterval = null;
+                isBlocked = false;
+                addiction = 50;
+                blockOverlay.classList.remove('active');
+                enableAllGames();
+                updateSurvivalUI();
+                recordPlay();
+            }
+        }, 1000);
+    }
+
+    function disableAllGames() {
+        document.querySelectorAll('.btn, .bet-btn, .tab-btn, .horse-option, .card').forEach(el => {
+            el.style.pointerEvents = 'none';
+            el.style.opacity = '0.5';
+        });
+    }
+
+    function enableAllGames() {
+        document.querySelectorAll('.btn, .bet-btn, .tab-btn, .horse-option, .card').forEach(el => {
+            el.style.pointerEvents = '';
+            el.style.opacity = '';
+        });
+    }
+
+    // Восстановление лудомании при бездействии
+    function startIdleRecovery() {
+        if (idleRecoveryInterval) clearInterval(idleRecoveryInterval);
+        idleRecoveryInterval = setInterval(() => {
+            if (isBlocked) return;
+            const idleTime = (Date.now() - lastPlayTime) / 1000;
+            if (idleTime >= 5 && addiction > 0) {
+                modifyAddiction(-1);
+            }
+        }, 1000);
+    }
+
+    // Пассивная деградация
+    setInterval(() => {
+        if (isBlocked) return;
+        modifyHunger(-0.4);
+        modifyThirst(-0.5);
+        if (hunger <= 0 || thirst <= 0) modifyAddiction(1);
+    }, 3000);
+
+    startIdleRecovery();
+
+    // ===== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК =====
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = {
+        roulette: document.getElementById('panelRoulette'),
+        durak: document.getElementById('panelDurak'),
+        horses: document.getElementById('panelHorses'),
+        poker: document.getElementById('panelPoker'),
+        shop: document.getElementById('panelShop')
+    };
+    tabs.forEach(t => {
+        t.addEventListener('click', () => {
+            if (isBlocked) return;
+            tabs.forEach(b => b.classList.remove('active'));
+            t.classList.add('active');
+            Object.values(panels).forEach(p => p.classList.remove('active'));
+            panels[t.dataset.game].classList.add('active');
+        });
+    });
+
+    // ==================== РУЛЕТКА ====================
+    const wheelEl = document.getElementById('wheelDisplay'), roulMsg = document.getElementById('roulMessage');
+    let spinning = false;
+    function spinRoulette(betColor) {
+        if (isBlocked) { roulMsg.textContent = 'Вы заблокированы!'; return; }
+        if (spinning || money < 100) { roulMsg.textContent = money < 100 ? 'Нет денег!' : 'Подождите...'; return; }
+        recordPlay();
+        spinning = true; modifyMoney(-100); modifyAddiction(2);
+        const num = Math.floor(Math.random() * 37);
+        const reds = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+        let color = num === 0 ? 'green' : (reds.includes(num) ? 'red' : 'black');
+        let win = (betColor === color);
+        wheelEl.style.transition = 'transform 0.7s cubic-bezier(0.2, 0.8, 0.3, 1)';
+        wheelEl.style.transform = `rotate(${(5+Math.floor(Math.random()*5))*360 + num*10}deg)`;
+        setTimeout(() => {
+            wheelEl.textContent = num;
+            wheelEl.style.background = color==='red'?'#c0392b':color==='black'?'#1a1a1a':'#0b6e4f';
+            if (win) { modifyMoney(200); roulMsg.textContent = `✅ ${num} — выигрыш!`; modifyAddiction(3); }
+            else { roulMsg.textContent = `❌ ${num} — проигрыш.`; modifyAddiction(5); }
+            spinning = false;
+        }, 750);
+    }
+    document.getElementById('btnRed').addEventListener('click', ()=>spinRoulette('red'));
+    document.getElementById('btnBlack').addEventListener('click', ()=>spinRoulette('black'));
+
+    // ==================== ДУРАК НА ДЕНЬГИ ====================
+    const SUITS=['♠','♣','♥','♦']; const RANKS=['6','7','8','9','10','J','Q','K','A'];
+    let deck=[], trump='', players=[[],[],[]], table=[], attacker=0, defender=1, phase='attack', selectedIdx=-1;
+    let durakStake = 100, durakActive = false;
+    const playerDiv=document.getElementById('playerCards'), bot1Div=document.getElementById('bot1Cards'), bot2Div=document.getElementById('bot2Cards');
+    const tableDiv=document.getElementById('tableArea'), msgDurak=document.getElementById('durakMessage');
+    const deckSpan=document.getElementById('deckCount'), trumpSpan=document.getElementById('trumpSuit');
+    const pCount=document.getElementById('playerCount'), b1Count=document.getElementById('bot1Count'), b2Count=document.getElementById('bot2Count');
+    function newDeck(){let d=[];for(let s of SUITS)for(let r of RANKS)d.push({suit:s,rank:r});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
+    function rVal(r){return RANKS.indexOf(r);}
+    function isTrump(c){return c.suit===trump;}
+    function beats(def,att){if(def.suit===att.suit)return rVal(def.rank)>rVal(att.rank);return isTrump(def)&&!isTrump(att);}
+    function deal(){for(let i=0;i<3;i++)while(players[i].length<6&&deck.length)players[i].push(deck.pop());}
+    function makeCard(card,clickable,fn){const el=document.createElement('div');el.className='card';if(card.suit==='♥'||card.suit==='♦')el.classList.add('red');el.textContent=card.rank+card.suit;if(clickable&&fn)el.addEventListener('click',fn);else el.classList.add('disabled');return el;}
+    function backEl(){const el=document.createElement('div');el.className='card back';el.textContent='?';return el;}
+    function renderDurak(){
+        playerDiv.innerHTML='';players[0].forEach((c,i)=>{const ok=durakActive&&!isBlocked&&((phase==='attack'&&attacker===0)||(phase==='defense'&&defender===0));const el=makeCard(c,ok,()=>playerClick(i));if(i===selectedIdx)el.classList.add('selected');playerDiv.appendChild(el);});
+        pCount.textContent=`(${players[0].length})`;bot1Div.innerHTML='';players[1].forEach(()=>bot1Div.appendChild(backEl()));b1Count.textContent=`(${players[1].length})`;
+        bot2Div.innerHTML='';players[2].forEach(()=>bot2Div.appendChild(backEl()));b2Count.textContent=`(${players[2].length})`;
+        tableDiv.innerHTML='';if(!table.length)tableDiv.innerHTML='<span style="color:#aaa;">Стол пуст</span>';
+        else table.forEach(p=>{const w=document.createElement('div');w.style.display='flex';w.style.gap='5px';w.appendChild(makeCard(p.attack,false));if(p.defense)w.appendChild(makeCard(p.defense,false));tableDiv.appendChild(w);});
+        document.getElementById('btnConfirm').disabled=!durakActive||isBlocked||!((phase==='attack'&&attacker===0&&selectedIdx>=0)||(phase==='defense'&&defender===0&&table.length));
+        document.getElementById('btnTake').disabled=!durakActive||isBlocked||!(phase==='defense'&&defender===0);
+        document.getElementById('btnPass').disabled=!durakActive||isBlocked||!(phase==='defense'&&defender===0&&table.every(p=>p.defense));
+        deckSpan.textContent=deck.length;trumpSpan.textContent=trump;
+    }
+    function playerClick(i){if(!durakActive||isBlocked)return;recordPlay();if(phase==='attack'&&attacker===0){const card=players[0][i];if(!table.length){selectedIdx=i;msgDurak.textContent='Карта выбрана. Жми "Ход".';}else{const ranks=new Set();table.forEach(p=>{ranks.add(p.attack.rank);if(p.defense)ranks.add(p.defense.rank);});if(ranks.has(card.rank)&&table.length<6){selectedIdx=i;msgDurak.textContent='Подкидывание. Жми "Ход".';}else msgDurak.textContent='Нельзя подкинуть!';}renderDurak();}else if(phase==='defense'&&defender===0){const last=table[table.length-1];if(last.defense){msgDurak.textContent='Уже отбито. Жми "Бито".';return;}const c=players[0][i];if(beats(c,last.attack)){last.defense=c;players[0].splice(i,1);selectedIdx=-1;msgDurak.textContent='Отбито!';renderDurak();}else msgDurak.textContent='Не бьёт!';}}
+    document.getElementById('btnConfirm').addEventListener('click',()=>{if(durakActive&&!isBlocked&&phase==='attack'&&attacker===0&&selectedIdx>=0){recordPlay();const c=players[0][selectedIdx];players[0].splice(selectedIdx,1);table.push({attack:c,defense:null});selectedIdx=-1;phase='defense';renderDurak();if(defender!==0){msgDurak.textContent='Бот защищается...';setTimeout(botDefend,600);}else msgDurak.textContent='Защищайтесь!';}});
+    document.getElementById('btnTake').addEventListener('click',()=>{if(durakActive&&!isBlocked&&phase==='defense'&&defender===0){recordPlay();table.forEach(p=>{players[0].push(p.attack);if(p.defense)players[0].push(p.defense);});table=[];selectedIdx=-1;renderDurak();nextTurn(true);}});
+    document.getElementById('btnPass').addEventListener('click',()=>{if(durakActive&&!isBlocked&&phase==='defense'&&defender===0&&table.every(p=>p.defense)){recordPlay();nextTurn(false);}});
+    document.getElementById('btnNewDurak').addEventListener('click',startDurak);
+    function botAttack(){if(attacker===0||!durakActive)return;const h=players[attacker];if(!table.length){const sorted=[...h].sort((a,b)=>rVal(a.rank)-rVal(b.rank));const c=sorted[0];h.splice(h.indexOf(c),1);table.push({attack:c,defense:null});}else{const ranks=new Set();table.forEach(p=>{ranks.add(p.attack.rank);if(p.defense)ranks.add(p.defense.rank);});const poss=h.filter(c=>ranks.has(c.rank));if(poss.length&&table.length<6){h.splice(h.indexOf(poss[0]),1);table.push({attack:poss[0],defense:null});}else{phase='defense';renderDurak();if(defender!==0)setTimeout(botDefend,500);return;}}phase='defense';renderDurak();if(defender!==0)setTimeout(botDefend,500);else msgDurak.textContent='Защищайтесь!';}
+    function botDefend(){if(defender===0||!durakActive)return;const h=players[defender];const last=table[table.length-1];if(last.defense)return;const beaters=h.filter(c=>beats(c,last.attack));if(beaters.length){const c=beaters.sort((a,b)=>rVal(a.rank)-rVal(b.rank))[0];h.splice(h.indexOf(c),1);last.defense=c;renderDurak();if(table.every(p=>p.defense))setTimeout(()=>nextTurn(false),400);else setTimeout(botDefend,400);}else{setTimeout(()=>{table.forEach(p=>{players[defender].push(p.attack);if(p.defense)players[defender].push(p.defense);});table=[];renderDurak();nextTurn(true);},500);}}
+    function nextTurn(attWon){if(!durakActive)return;deal();attacker=attWon?(defender+1)%3:defender;defender=(attacker+1)%3;table=[];phase='attack';selectedIdx=-1;renderDurak();if(checkWin())return;if(attacker!==0){msgDurak.textContent='Ход бота...';setTimeout(botAttack,600);}else msgDurak.textContent='Ваш ход.';}
+    function checkWin(){for(let i=0;i<3;i++){if(!players[i].length&&!deck.length){const names=['Вы','Бот 1','Бот 2'];msgDurak.textContent=names[i]+' победил!';durakActive=false;if(i===0){modifyMoney(200);modifyAddiction(5);}else{modifyAddiction(8);}renderDurak();return true;}}return false;}
+    function startDurak(){
+        if(isBlocked){msgDurak.textContent='Вы заблокированы!';return;}
+        if(money<durakStake){msgDurak.textContent='Нет денег на ставку!';return;}
+        recordPlay();modifyMoney(-durakStake);modifyAddiction(3);durakActive=true;
+        deck=newDeck();trump=deck[deck.length-1].suit;players=[[],[],[]];table=[];selectedIdx=-1;deal();
+        let first=0,minV=99;for(let i=0;i<3;i++){const tr=players[i].filter(c=>c.suit===trump);if(tr.length){const mv=Math.min(...tr.map(c=>rVal(c.rank)));if(mv<minV){minV=mv;first=i;}}}
+        attacker=first;defender=(first+1)%3;phase='attack';renderDurak();
+        if(attacker!==0){msgDurak.textContent='Бот ходит...';setTimeout(botAttack,600);}else msgDurak.textContent='Ваш ход. Выберите карту.';
+    }
+    startDurak();
+
+    // ==================== СКАЧКИ ====================
+    let selectedHorse = -1, raceActive = false;
+    const horseMsg = document.getElementById('horseMessage');
+    const trackContainer = document.getElementById('trackContainer');
+    const horseNames = ['🐎 Буран', '🐎 Молния', '🐎 Вихрь', '🐎 Гром'];
+    document.querySelectorAll('.horse-option').forEach(opt => {
+        opt.addEventListener('click', () => {
+            if (isBlocked || raceActive) return;
+            recordPlay();
+            document.querySelectorAll('.horse-option').forEach(o => o.classList.remove('selected-horse'));
+            opt.classList.add('selected-horse');
+            selectedHorse = parseInt(opt.dataset.horse);
+            horseMsg.textContent = `Выбрана: ${horseNames[selectedHorse]}. Ставка 100.`;
+        });
+    });
+    function buildTrack() {
+        trackContainer.querySelectorAll('.lane').forEach(l => l.remove());
+        for (let i = 0; i < 4; i++) {
+            const lane = document.createElement('div'); lane.className = 'lane'; lane.style.position = 'relative';
+            const label = document.createElement('span'); label.className = 'lane-label'; label.textContent = horseNames[i];
+            lane.appendChild(label);
+            const horse = document.createElement('span'); horse.className = 'horse'; horse.id = `horse${i}`;
+            horse.textContent = '🐎'; horse.style.left = '5px'; lane.appendChild(horse);
+            trackContainer.appendChild(lane);
+        }
+    }
+    buildTrack();
+    document.getElementById('btnStartRace').addEventListener('click', () => {
+        if (isBlocked) { horseMsg.textContent = 'Вы заблокированы!'; return; }
+        if (raceActive) return;
+        if (selectedHorse < 0) { horseMsg.textContent = 'Выберите лошадь!'; return; }
+        if (money < 100) { horseMsg.textContent = 'Недостаточно средств!'; return; }
+        recordPlay();
+        raceActive = true; modifyMoney(-100); modifyAddiction(2);
+        horseMsg.textContent = '🏁 Забег начался!';
+        document.querySelectorAll('.horse-option').forEach(o => o.style.pointerEvents = 'none');
+        const finishRight = trackContainer.clientWidth - 35;
+        const horses = [0,1,2,3].map(i => document.getElementById(`horse${i}`));
+        horses.forEach(h => { h.style.left = '5px'; h.style.transition = 'none'; });
+        const speeds = [0.5+Math.random()*1.2, 0.5+Math.random()*1.2, 0.5+Math.random()*1.2, 0.5+Math.random()*1.2];
+        let raceInterval = setInterval(() => {
+            for (let i=0;i<4;i++) {
+                let l = parseFloat(horses[i].style.left) || 5;
+                l += speeds[i] * (2+Math.random()*3);
+                if (l >= finishRight) {
+                    l = finishRight; clearInterval(raceInterval);
+                    setTimeout(() => {
+                        if (i === selectedHorse) { modifyMoney(300); horseMsg.textContent = `🎉 ${horseNames[i]} победил! +200!`; modifyAddiction(4); }
+                        else { horseMsg.textContent = `😞 Победил ${horseNames[i]}. Проигрыш.`; modifyAddiction(6); }
+                        raceActive = false;
+                        document.querySelectorAll('.horse-option').forEach(o => o.style.pointerEvents = 'auto');
+                    }, 300);
+                }
+                horses[i].style.transition = 'left 0.25s linear'; horses[i].style.left = l + 'px';
+            }
+        }, 150);
+    });
+
+    // ==================== ПОКЕР ====================
+    let pot = 0, pokerDeck = [], communityCards = [];
+    let playerCards = [], bot1Cards = [], bot2Cards = [];
+    let playerBet = 0, bot1Bet = 0, bot2Bet = 0;
+    let gameRound = 0, playerFolded = false, gameActive = false;
+    const potSpan = document.getElementById('potDisplay'), pokerMsg = document.getElementById('pokerMessage');
+    const commDiv = document.getElementById('communityCards');
+    const pPokerDiv = document.getElementById('playerPokerCards'), b1PokerDiv = document.getElementById('bot1PokerCards'), b2PokerDiv = document.getElementById('bot2PokerCards');
+    const playerBetSpan = document.getElementById('playerBet'), bot1BetSpan = document.getElementById('bot1Bet'), bot2BetSpan = document.getElementById('bot2Bet');
+    function newPokerDeck(){let d=[];const suits=['♠','♣','♥','♦'];const ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];for(let s of suits)for(let r of ranks)d.push({suit:s,rank:r});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
+    function cardRankVal(r){return['2','3','4','5','6','7','8','9','10','J','Q','K','A'].indexOf(r);}
+    function evaluateHand(cards){const all=[...cards,...communityCards];if(all.length<5)return 0;const ranks={};all.forEach(c=>{ranks[c.rank]=(ranks[c.rank]||0)+1;});const counts=Object.values(ranks).sort((a,b)=>b-a);let score=0;if(counts[0]===4)score=7;else if(counts[0]===3&&counts[1]===2)score=6;else if(counts[0]===3)score=3;else if(counts[0]===2&&counts[1]===2)score=2;else if(counts[0]===2)score=1;return score+Math.max(...all.map(c=>cardRankVal(c.rank)))*0.01;}
+    function renderPokerCard(card){const el=document.createElement('div');el.className='card';if(card.suit==='♥'||card.suit==='♦')el.classList.add('red');el.textContent=card.rank+card.suit;return el;}
+    function renderPoker(){
+        pPokerDiv.innerHTML='';playerCards.forEach(c=>pPokerDiv.appendChild(renderPokerCard(c)));
+        b1PokerDiv.innerHTML='';bot1Cards.forEach(()=>b1PokerDiv.appendChild(backEl()));
+        b2PokerDiv.innerHTML='';bot2Cards.forEach(()=>b2PokerDiv.appendChild(backEl()));
+        commDiv.innerHTML='';communityCards.forEach(c=>commDiv.appendChild(renderPokerCard(c)));
+        for(let i=communityCards.length;i<5;i++){const e=document.createElement('div');e.className='card back';e.textContent='?';commDiv.appendChild(e);}
+        potSpan.textContent=pot;playerBetSpan.textContent=playerBet;bot1BetSpan.textContent=bot1Bet;bot2BetSpan.textContent=bot2Bet;
+        document.getElementById('btnFold').disabled=!gameActive||playerFolded||isBlocked;
+        document.getElementById('btnCall').disabled=!gameActive||playerFolded||money<50||isBlocked;
+        document.getElementById('btnRaise').disabled=!gameActive||playerFolded||money<100||isBlocked;
+    }
+    function botDecide(botCards){const strength=evaluateHand(botCards);if(strength>2.5)return'raise';if(strength>1)return'call';return Math.random()<0.4?'call':'fold';}
+    function nextRound(){if(gameRound===0){communityCards=[pokerDeck.pop(),pokerDeck.pop(),pokerDeck.pop()];gameRound=1;}else if(gameRound===1){communityCards.push(pokerDeck.pop());gameRound=2;}else if(gameRound===2){communityCards.push(pokerDeck.pop());gameRound=3;}else if(gameRound===3){gameRound=4;showdown();return;}playerBet=bot1Bet=bot2Bet=0;renderPoker();pokerMsg.textContent=['Префлоп','Флоп','Терн','Ривер'][gameRound]+'. Ваш ход.';if(!playerFolded)setTimeout(botActions,600);}
+    function botActions(){if(gameRound>=4)return;[1,2].forEach(botIdx=>{const cards=botIdx===1?bot1Cards:bot2Cards;const decision=botDecide(cards);if(decision==='raise'){if(botIdx===1){bot1Bet+=100;pot+=100;}else{bot2Bet+=100;pot+=100;}}else if(decision==='call'){if(botIdx===1){bot1Bet+=50;pot+=50;}else{bot2Bet+=50;pot+=50;}}});renderPoker();}
+    function showdown(){gameActive=false;const pScore=evaluateHand(playerCards);const b1Score=evaluateHand(bot1Cards);const b2Score=evaluateHand(bot2Cards);b1PokerDiv.innerHTML='';bot1Cards.forEach(c=>b1PokerDiv.appendChild(renderPokerCard(c)));b2PokerDiv.innerHTML='';bot2Cards.forEach(c=>b2PokerDiv.appendChild(renderPokerCard(c)));let winner='никто';if(playerFolded){winner='Боты';modifyAddiction(8);}else if(pScore>b1Score&&pScore>b2Score){winner='Вы';modifyMoney(pot);modifyAddiction(5);}else if(b1Score>pScore&&b1Score>b2Score){winner='Бот 1';modifyAddiction(7);}else if(b2Score>pScore&&b2Score>b1Score){winner='Бот 2';modifyAddiction(7);}else{modifyMoney(Math.floor(pot/3));winner='Ничья';modifyAddiction(3);}pot=0;playerBet=bot1Bet=bot2Bet=0;renderPoker();pokerMsg.textContent=`🏆 Победитель: ${winner}!`;document.getElementById('btnFold').disabled=true;document.getElementById('btnCall').disabled=true;document.getElementById('btnRaise').disabled=true;}
+    document.getElementById('btnFold').addEventListener('click',()=>{if(isBlocked)return;recordPlay();playerFolded=true;gameActive=false;pokerMsg.textContent='Вы сбросили карты.';modifyAddiction(2);document.getElementById('btnFold').disabled=true;document.getElementById('btnCall').disabled=true;document.getElementById('btnRaise').disabled=true;setTimeout(()=>showdown(),500);});
+    document.getElementById('btnCall').addEventListener('click',()=>{if(isBlocked||money<50)return;recordPlay();modifyMoney(-50);pot+=50;playerBet+=50;modifyAddiction(1);renderPoker();pokerMsg.textContent='Колл. Ожидайте...';setTimeout(()=>nextRound(),800);});
+    document.getElementById('btnRaise').addEventListener('click',()=>{if(isBlocked||money<100)return;recordPlay();modifyMoney(-100);pot+=100;playerBet+=100;modifyAddiction(2);renderPoker();pokerMsg.textContent='Рейз! Ожидайте...';setTimeout(()=>nextRound(),800);});
+    document.getElementById('btnNewPoker').addEventListener('click',startPoker);
+    function startPoker(){if(isBlocked){pokerMsg.textContent='Вы заблокированы!';return;}if(money<50){pokerMsg.textContent='Недостаточно средств!';return;}recordPlay();pokerDeck=newPokerDeck();playerCards=[pokerDeck.pop(),pokerDeck.pop()];bot1Cards=[pokerDeck.pop(),pokerDeck.pop()];bot2Cards=[pokerDeck.pop(),pokerDeck.pop()];communityCards=[];pot=0;playerBet=0;bot1Bet=0;bot2Bet=0;gameRound=0;playerFolded=false;gameActive=true;pot+=50;modifyMoney(-50);playerBet=50;pot+=50;bot1Bet=50;pot+=50;bot2Bet=50;modifyAddiction(1);renderPoker();pokerMsg.textContent='Префлоп. Ваш ход.';setTimeout(botActions,600);}
+    startPoker();
+
+    // ==================== МАГАЗИН ====================
+    document.getElementById('buyBread').addEventListener('click',()=>{if(money>=50){modifyMoney(-50);modifyHunger(30);recordPlay();}});
+    document.getElementById('buyMeat').addEventListener('click',()=>{if(money>=100){modifyMoney(-100);modifyHunger(60);recordPlay();}});
+    document.getElementById('buyWater').addEventListener('click',()=>{if(money>=30){modifyMoney(-30);modifyThirst(40);recordPlay();}});
+    document.getElementById('buyJuice').addEventListener('click',()=>{if(money>=80){modifyMoney(-80);modifyThirst(70);recordPlay();}});
+    document.getElementById('buyRehab').addEventListener('click',()=>{if(money>=200){modifyMoney(-200);modifyAddiction(-50);recordPlay();}});
+
+    updateSurvivalUI();
+})();
+</script>
+</body>
+</html>
